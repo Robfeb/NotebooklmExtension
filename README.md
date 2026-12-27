@@ -1,122 +1,143 @@
 # Rob NotebookLM
 
-Extensión de Chromium (Manifest V3) para **Brave** que añade un sistema de carpetas anidadas sobre NotebookLM (`notebooklm.google.com` y `notebook.google.com`): categorización, búsqueda, reglas automáticas, backup local y side panel nativo. 100% client-side: sin backend, sin analítica, sin CDNs de terceros. Permisos: `storage` y `sidePanel`, más el acceso a esos dos dominios.
+[Español](#español) · [English](#english)
 
-## Estado actual: Fase 4
+---
 
-**Fase 1 (MVP):** árbol de carpetas anidadas en rail inyectado (Shadow DOM), crear/renombrar/eliminar (reasignación segura)/colapsar, anidamiento por menú contextual y drag & drop, badge por notebook con selector de carpeta y fijado, contadores recursivos, persistencia versionada en `chrome.storage.local`, i18n es/en, `NotebookDomAdapter` con MutationObserver + debounce e IDs por href con fallback a hash de título.
+## Español
 
-**Fase 2:** vistas virtuales (Todos, Fijados, Sin categorizar, Ausentes, por carpeta), búsqueda instantánea (título/carpeta/etiqueta), selección múltiple (mover/etiquetar/fijar en lote), reglas de autocategorización (contiene/regex + etiquetas, solo tocan notebooks sin carpeta), backup JSON con validación estricta en modos Combinar (gana el `updatedAt` más reciente) y Reemplazar (con confirmación), toasts.
+Extensión de Chromium (Manifest V3) para **Brave** y **Chrome** que añade carpetas anidadas, filtros en la página, búsqueda, reglas automáticas, backups locales y side panel nativo sobre NotebookLM (`notebooklm.google.com` y `notebook.google.com`).
 
-**Fase 3:**
-- **Side panel nativo** del navegador: misma UI que el rail (componente `PanelApp` compartido), sincronizado en vivo vía `chrome.storage.onChanged`. Se abre haciendo clic en el icono de la extensión en la barra de herramientas (service worker mínimo con `openPanelOnActionClick`). Navegar a un notebook desde el panel abre la URL en la pestaña activa.
-- **Presencia compartida**: el content script (único contexto que ve el DOM) publica snapshots efímeros con los notebooks detectados y el estado del adapter; el rail y el side panel los leen. No forman parte del backup.
-- **Drawer de diagnóstico**: estado del adapter (activo, última reconciliación, último error), notebooks detectados, IDs por fallback de título, conteos (carpetas/notebooks/reglas/ausentes), uso de storage y botón **Copiar snapshot de debug** con opción de ocultar títulos y URLs.
-- **Guarda de cuota**: barra de uso de `chrome.storage.local` sobre el límite de 10 MB, con aviso al 80% y crítico al 95%.
-- **Resiliencia SPA**: además de MutationObserver + popstate/hashchange, el adapter hace polling de la URL (pushState/replaceState no emiten eventos observables desde el content script) y el entrypoint re-engancha el host Shadow DOM si NotebookLM lo desmonta.
+100% local: sin backend, sin analítica y sin CDNs de terceros. Permisos mínimos: `storage` y `sidePanel`, limitados a esos dos dominios.
 
-**Cierre de huecos de la spec:**
-- **Reordenar hermanos**: acciones "Subir"/"Bajar" en el menú contextual de cada carpeta (con estado deshabilitado en los límites).
-- **Colores de carpeta**: paleta de 8 colores en el menú contextual; tiñe el icono en el árbol y el badge del notebook. El color se valida en la importación de backups (formato hex).
-- **Limpieza de ausentes**: botón "Limpiar ausentes" en la vista Ausentes y borrado de seleccionados en la barra de selección múltiple (ambos con confirmación en dos pasos).
-- **Merge con prompt por conflicto**: opción "Preguntar en conflictos" al importar en modo Combinar; cada conflicto se resuelve con "Actual"/"Importado" (sin resolver, gana el `updatedAt` más reciente).
-- **Iconos de la extensión**: PNG 16/32/48/128 generados por `scripts/generate-icons.mjs` (`npm run icons`, sin dependencias, encoder PNG propio).
-- **Abrir menú nativo** (barra de selección múltiple, solo rail): con exactamente un cuaderno seleccionado, hace clic en el botón "..." nativo de su card para que pulses Eliminar (o cualquier acción) con la confirmación normal de NotebookLM. La extensión **no automatiza el borrado**. La detección del botón usa heurísticas ARIA (nunca clases obscuras) y se niega a actuar si el contenedor parece una lista (riesgo de abrir el menú de otro cuaderno); si no encuentra el botón, avisa con un toast. El side panel no puede tocar el DOM de la página, así que el botón solo aparece en el rail.
+> Extensión comunitaria no oficial, sin afiliación con Google ni NotebookLM.
 
-**Fase 4 (apariencia y mejoras menores):**
-- **Panel de apariencia**: color de acento predefinido o personalizado, tema claro/oscuro/sistema, densidad cómoda/compacta y lado del rail flotante. Se aplica también a los badges y al side panel, persiste en `chrome.storage.local` y mantiene contraste legible. El lado no cambia la posición del side panel nativo, que controla Brave. La apariencia es local al perfil y no se incluye en backups.
-- **Presencia por pestaña**: cada content script escribe `notebooklm-folders:presence:tab:<id>` usando el `tabId` real proporcionado por el service worker, sin permiso `tabs` adicional. El side panel solo lee la pestaña activa; hay latido cada 10 s, expiración a los 30 s, limpieza al cerrar y barrido del service worker como máximo una vez por minuto (también al instalar/arrancar). Se acabó la condición «último escritor gana» entre pestañas.
-- **Dry-run de reglas**: «Vista previa» muestra qué notebooks sin categorizar cambiarían, a qué carpeta y con qué etiquetas, usando el mismo motor que la aplicación real y sin escribir datos.
-- **Gestión de etiquetas**: el pie incluye «Etiquetas» para ver usos, renombrar y eliminar; los cambios se aplican a notebooks y reglas, deduplicando colisiones.
-- **Accesibilidad de teclado**: foco visible, diálogo con foco atrapado/restaurado y Escape, menús con flechas/Home/End, tabs con flechas y nombres ARIA en controles de icono, búsqueda y selección.
-- **Escrituras serializadas**: cola local y lock efímero por `runtime.connect` en el service worker para que rail y side panel lean-modifiquen-escriban sin perder actualizaciones simultáneas. El worker ejecuta y confirma cada `set` antes de ceder el lock; los reintentos usan `mutationId` para no duplicar mutaciones si se pierde la confirmación.
-- **Tests de componentes e interacción**: render con `preact-render-to-string` y pruebas DOM con `happy-dom` (solo desarrollo), además de tests puros, de almacenamiento, concurrencia y del service worker.
+### Características
 
-## Requisitos
+- **Carpetas anidadas y colores:** crea, renombra, reordena, colorea (8 colores), colapsa y elimina carpetas con reasignación segura. Arrastra y suelta para anidar.
+- **Barra de carpetas y filtros en la página:** chips compactos encima del listado nativo (`Todos`, `Fijados`, `Sin cat.`, carpetas y subcarpetas con contadores en vivo), buscador y ocultado reversible de tarjetas. Puede pausarse u ocultarse en cualquier momento (reactivable en **Apariencia**).
+- **Rail flotante y side panel nativo:** misma interfaz disponible en el panel lateral inyectado y en el side panel del navegador, sincronizados en vivo por pestaña.
+- **Badges por notebook:** selector rápido de carpeta y fijado junto a cada cuaderno en la página.
+- **Vistas, búsqueda y acciones en lote:** vistas virtuales (`Todos`, `Fijados`, `Sin cat.`, `Ausentes`, por carpeta), búsqueda instantánea por título/carpeta/etiqueta y selección múltiple (mover, etiquetar, fijar o limpiar ausentes).
+- **Menú nativo seguro:** con un único cuaderno seleccionado en el rail, abre el menú `"..."` nativo de NotebookLM para confirmar acciones como Eliminar desde la propia página (nunca automatiza el borrado).
+- **Reglas de autocategorización con vista previa:** reglas por subcadena o regex que solo actúan sobre cuadernos sin carpeta, con simulación previa (*dry-run*) sin guardar cambios.
+- **Gestión de etiquetas:** renombra o elimina etiquetas en todos los notebooks y reglas a la vez.
+- **Backups JSON locales:** exportación e importación validada en modo **Combinar** (con opción de resolver conflictos manualmente) o **Reemplazar**.
+- **Apariencia y accesibilidad:** color de acento, tema claro/oscuro/sistema, densidad cómoda/compacta, lado del rail flotante y navegación completa por teclado.
+- **Diagnóstico y cuota:** estado del detector, uso de `chrome.storage.local` (límite de 10 MB) y snapshot de debug con opción de ocultar títulos y URLs.
+- **Idiomas:** español e inglés.
 
-- Node.js 20+ para build y tests (desarrollado con Node 26; `happy-dom` 21 lo requiere).
-- Brave/Chromium 116+ (para `sidePanel`).
+### Instalación (Brave / Chrome)
 
-## Construcción
+**Desde GitHub Releases (recomendado):**
+1. Descarga `rob-notebooklm-v0.4.0.zip` desde la sección **Releases** y descomprímelo.
+2. Abre `brave://extensions` (o `chrome://extensions`).
+3. Activa **Modo de desarrollador**.
+4. Pulsa **Cargar descomprimida** y selecciona la carpeta descomprimida.
+5. Abre o recarga `https://notebooklm.google.com` o `https://notebook.google.com`.
 
+**Desde el código fuente:**
+- Requisitos: Node.js 20+ y Brave/Chromium 116+.
 ```bash
 npm install
-npm run build   # typecheck + bundle content.js (IIFE) + bundle sidepanel.js (ESM)
-npm test        # tests unitarios y de componentes con Vitest (157 tests)
+npm run build   # genera la extensión en dist/
+npm test        # ejecuta 165 tests con Vitest
+```
+Después carga la carpeta `dist/` con los pasos 2–5. Tras actualizar el código, vuelve a ejecutar `npm run build`, recarga la extensión en `brave://extensions` y recarga la pestaña.
+
+### Uso
+
+- **Barra en la página:** pulsa un chip para filtrar las tarjetas visibles; el icono de filtro pausa/reanuda el ocultado y el de minimizar oculta la barra.
+- **Botón flotante** (en la página): abre o cierra el rail.
+- **Icono en la barra de herramientas:** abre el side panel nativo.
+- **Árbol de carpetas:** clic en el nombre para abrir su vista; clic derecho o `"..."` para opciones; drag & drop para anidar.
+- **Listas:** clic en un cuaderno para abrirlo; **Seleccionar** activa acciones en lote.
+- **Pie del panel:** Backup, Reglas, Apariencia, Etiquetas y Diagnóstico.
+- **Atajos de teclado:** flechas para tabs/menús, `Home`/`End` en menús y `Escape` para cerrar diálogos y menús.
+
+### Privacidad y seguridad
+
+- Todos los datos (carpetas, asignaciones, reglas y apariencia) se guardan en `chrome.storage.local` de tu navegador.
+- No hay servidores externos, telemetría ni llamadas de red.
+- La separación entre cuentas de Google se delega a **perfiles de Brave/Chrome**.
+- Solo se aceptan URLs `https://notebooklm.google.com` y `https://notebook.google.com` (sin credenciales embebidas) en detección, backups y navegación.
+- La presencia temporal por pestaña es efímera y no se incluye en los backups.
+
+### Nota sobre `notebook.google.com`
+
+El dominio está soportado, pero su DOM puede variar respecto a `notebooklm.google.com`. Si los badges o filtros no aparecen, ejecuta esto en la consola de la página y comparte la salida para ajustar el adapter:
+
+```js
+[...document.querySelectorAll('a')]
+  .map((a) => a.getAttribute('href'))
+  .filter((h) => h && h.includes('notebook'))
+  .slice(0, 10);
 ```
 
-El build genera en `dist/`: `content.js`, `sidepanel.js`, `manifest.json`, `sidepanel.html` y `background.js`.
+---
 
-## Cargar en Brave
+## English
 
-1. Ejecuta `npm run build`.
-2. Abre `brave://extensions`.
-3. Activa **Modo de desarrollador**.
-4. Pulsa **Cargar descomprimida** y selecciona la carpeta `dist/`.
-5. Abre o recarga `https://notebooklm.google.com` o `https://notebook.google.com`: aparecerá el botón flotante de carpetas abajo a la derecha.
-6. **Side panel**: haz clic en el icono de la extensión en la barra de herramientas (o fíjalo y usa el icono).
+Chromium extension (Manifest V3) for **Brave** and **Chrome** that adds nested folders, in-page filtering, search, auto-categorization rules, local backups, and a native side panel to NotebookLM (`notebooklm.google.com` and `notebook.google.com`).
 
-Tras cambios en el código: `npm run build`, recarga la extensión en `brave://extensions` y recarga la pestaña. Si cambian permisos o manifest, quita y vuelve a cargar la extensión.
+100% local: no backend, no telemetry, and no third-party CDNs. Minimal permissions: `storage` and `sidePanel`, scoped strictly to those two domains.
 
-## Uso
+> Unofficial community extension, not affiliated with Google or NotebookLM.
 
-- **Botón flotante** (en la página): abre/cierra el rail inyectado.
-- **Icono de la extensión** (barra de herramientas): abre el side panel nativo.
-- **Tabs**: Carpetas (árbol), Todos, Fijados, Sin cat. y Ausentes. **Buscador**: filtra por título, carpeta o etiqueta.
-- **Árbol**: clic en el nombre abre la vista de la carpeta; clic derecho (o tres puntos) para renombrar, subcarpeta, mover a... y eliminar; drag & drop para anidar.
-- **Listas**: clic en un notebook navega a él; **Seleccionar** activa checkboxes para operaciones en lote.
-- **Badge junto a cada notebook** (solo rail): selector de carpeta + fijar/desfijar.
-- **Pie del panel**: Backup (exportar/importar JSON), Reglas (autocategorización y vista previa), Apariencia, Etiquetas y Diagnóstico (estado, cuota y snapshot de debug).
-- **Teclado**: flechas para cambiar de tab o recorrer menús, Home/End en menús, Escape para cerrar diálogos y menús; los nombres de carpeta son botones accesibles.
+### Features
 
-## Estructura
+- **Nested folders & colors:** create, rename, reorder, color-code (8 colors), collapse, and delete folders with safe reassignment. Drag and drop to nest.
+- **In-page folder filter bar:** compact chip bar above the native notebook list (`All`, `Pinned`, `Uncat.`, folders, and subfolder breadcrumbs with live counts), inline search, and reversible card hiding. Can be paused or hidden anytime (re-enable in **Appearance**).
+- **Floating rail & native side panel:** the same interface in both the injected rail and the browser's side panel, synced live per tab.
+- **Per-notebook badges:** quick folder picker and pin toggle right next to each notebook on the page.
+- **Views, search & bulk actions:** virtual views (`All`, `Pinned`, `Uncat.`, `Missing`, per folder), instant search across title/folder/tags, and multi-select actions (move, tag, pin, or clear missing).
+- **Safe native menu trigger:** with a single notebook selected in the rail, opens NotebookLM's native `"..."` menu so you confirm actions like Delete in the page itself (never automates deletion).
+- **Auto-categorization rules with preview:** substring or regex rules applied only to uncategorized notebooks, with a read-only dry-run preview.
+- **Tag management:** rename or delete tags across all notebooks and rules at once.
+- **Local JSON backups:** strictly validated export/import in **Merge** (with optional conflict resolution prompts) or **Replace** mode.
+- **Appearance & accessibility:** accent color, light/dark/system theme, comfortable/compact density, floating rail side, and full keyboard navigation.
+- **Diagnostics & quota guard:** adapter status, `chrome.storage.local` usage bar (10 MB limit), and debug snapshot with optional title/URL redaction.
+- **Languages:** English and Spanish.
 
+### Installation (Brave / Chrome)
+
+**From GitHub Releases (recommended):**
+1. Download `rob-notebooklm-v0.4.0.zip` from **Releases** and unzip it.
+2. Open `brave://extensions` (or `chrome://extensions`).
+3. Enable **Developer mode**.
+4. Click **Load unpacked** and select the extracted folder.
+5. Open or reload `https://notebooklm.google.com` or `https://notebook.google.com`.
+
+**From source:**
+- Requirements: Node.js 20+ and Brave/Chromium 116+.
+```bash
+npm install
+npm run build   # outputs the extension to dist/
+npm test        # runs 165 Vitest tests
 ```
-public/manifest.json               MV3: storage + sidePanel, 2 dominios, action + background
-public/background.js               Side panel, tabId, lock de escritura y limpieza de presencia
-public/sidepanel.html              Página del side panel (carga sidepanel.js como módulo)
-src/types/models.ts                FolderNode, NotebookAssignment, AutoRule, BackupPayload
-src/domain/appearance.ts           Preferencias validadas, paletas y contraste (puro)
-src/domain/folderTree.ts           Árboles puros: ciclos, borrado con reasignación, conteos
-src/domain/tags.ts                 Inventario de etiquetas en notebooks y reglas (puro)
-src/domain/quota.ts                Guarda de cuota de storage (puro)
-src/domain/debugSnapshot.ts        Snapshot de debug con redactado (puro)
-src/storage/storageService.ts      Persistencia versionada + colas/lock + reglas + bulk
-src/storage/backupService.ts       Validación de backups y merge (puro)
-src/storage/presenceService.ts     Snapshot efímero entre contextos (content script -> UI)
-src/rules/ruleEngine.ts            Motor de reglas (puro)
-src/rules/rulePreview.ts           Dry-run de solo lectura sobre el mismo motor
-src/adapter/notebookId.ts          Extracción pura de IDs de notebook
-src/adapter/notebookDomAdapter.ts  MutationObserver + debounce + polling de URL + status
-src/adapter/nativeMenu.ts          Localización segura del botón "..." nativo de una card
-src/i18n/                          Diccionarios en/es + detección de idioma
-src/ui/PanelApp.tsx                UI compartida rail + side panel
-src/ui/AppearanceRoot.tsx          Variables CSS, tema del sistema y densidad
-src/ui/AppearanceModal.tsx         Panel de apariencia
-src/ui/TagsModal.tsx               Renombrado/borrado global de etiquetas
-src/ui/useDialogA11y.ts            Foco de diálogos y navegación de menús
-src/ui/app.tsx                     Host del rail (FAB, badges, picker)
-src/ui/DiagnosticsDrawer.tsx       Drawer de diagnóstico
-src/ui/notebookListModel.ts        Listas y selección por vista/búsqueda (puro)
-src/ui/                            ShadowHostManager, estilos, badges, árbol, modales...
-src/entrypoints/content.ts         Content script (publica presence, re-attach del host)
-src/entrypoints/sidepanel.ts       Entrypoint del side panel
-tests/                             Vitest: 157 tests en 22 archivos
-```
+Then load the `dist/` folder following steps 2–5. After code changes, run `npm run build`, reload the extension in `brave://extensions`, and refresh the tab.
 
-## Separación de cuentas y roadmap
+### Usage
 
-- La separación por cuenta de Google se delega **exclusivamente a perfiles de Brave**. La extensión no crea espacios separados por cuenta dentro de un mismo perfil.
-- Queda como verificación principal probar la interacción real en Brave: ambos dominios, cambio de pestaña con el side panel abierto, foco dentro de Shadow DOM y posición de badges.
-- Publicación en Chrome Web Store, solo si se quiere distribuir fuera de carga descomprimida.
+- **In-page bar:** click a chip to filter visible cards; use the filter icon to pause/resume hiding and the minimize icon to hide the bar.
+- **Floating button** (on page): opens or closes the rail.
+- **Toolbar icon:** opens the native side panel.
+- **Folder tree:** click a name to open its view; right-click or `"..."` for options; drag & drop to nest.
+- **Lists:** click a notebook to open it; **Select** enables bulk actions.
+- **Panel footer:** Backup, Rules, Appearance, Tags, and Diagnostics.
+- **Keyboard:** arrows for tabs/menus, `Home`/`End` in menus, and `Escape` to close dialogs and menus.
 
-## Privacidad
+### Privacy & security
 
-Todos los datos (carpetas, asignaciones, reglas y apariencia) viven en `chrome.storage.local` de tu navegador. La presencia por pestaña es efímera y no se exporta. La extensión no realiza ninguna llamada de red externa.
+- All data (folders, assignments, rules, and appearance) is stored locally in your browser's `chrome.storage.local`.
+- No external servers, telemetry, or network requests.
+- Google account separation is handled exclusively through **Brave/Chrome profiles**.
+- Only `https://notebooklm.google.com` and `https://notebook.google.com` URLs (without embedded credentials) are accepted for detection, backups, and navigation.
+- Per-tab presence snapshots are ephemeral and excluded from backups.
 
-## Nota sobre `notebook.google.com`
+### Note on `notebook.google.com`
 
-El dominio nuevo está incluido en el manifest, pero su DOM puede diferir del de `notebooklm.google.com` (la detección se basa en anchors con `/notebook/<id>` en el href). Si los badges no aparecen en el dominio nuevo, ejecuta esto en la consola de la página y comparte la salida para ajustar el adapter:
+This domain is supported, though its DOM may differ from `notebooklm.google.com`. If badges or filters do not appear, run this in the page console and share the output to adjust the adapter:
 
 ```js
 [...document.querySelectorAll('a')]

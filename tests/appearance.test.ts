@@ -22,13 +22,16 @@ describe('appearance settings', () => {
         theme: 'dark',
         density: 'compact',
         panelSide: 'left',
+        pageFilterBar: false,
       }),
     ).toEqual({
       accentColor: '#ffffff',
       theme: 'dark',
       density: 'compact',
       panelSide: 'left',
+      pageFilterBar: false,
     });
+    expect(normalizeAppearance({ theme: 'dark' }).pageFilterBar).toBe(true);
   });
 
   it('falls back safely for every invalid field', () => {
@@ -80,6 +83,7 @@ describe('appearance settings', () => {
       theme: 'dark',
       density: 'compact',
       panelSide: 'left',
+      pageFilterBar: true,
     });
   });
 

@@ -7,6 +7,7 @@ export interface AppearanceSettings {
   theme: AppearanceTheme;
   density: AppearanceDensity;
   panelSide: PanelSide;
+  pageFilterBar: boolean;
 }
 
 export const DEFAULT_APPEARANCE: Readonly<AppearanceSettings> = Object.freeze({
@@ -14,6 +15,7 @@ export const DEFAULT_APPEARANCE: Readonly<AppearanceSettings> = Object.freeze({
   theme: 'system',
   density: 'comfortable',
   panelSide: 'right',
+  pageFilterBar: true,
 });
 
 export const ACCENT_COLORS = [
@@ -55,6 +57,10 @@ export function normalizeAppearance(raw: unknown): AppearanceSettings {
       value.panelSide === 'left' || value.panelSide === 'right'
         ? value.panelSide
         : DEFAULT_APPEARANCE.panelSide,
+    pageFilterBar:
+      typeof value.pageFilterBar === 'boolean'
+        ? value.pageFilterBar
+        : DEFAULT_APPEARANCE.pageFilterBar,
   };
 }
 

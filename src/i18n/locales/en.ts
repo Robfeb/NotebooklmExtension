@@ -139,6 +139,18 @@ export const en = {
   toggleFolder: 'Collapse or expand {name}',
   searchLabel: 'Search notebooks',
   tabsLabel: 'Notebook views',
+  pageFilterBarLabel: 'In-page folder filter bar',
+  pageFilterBarHint: 'Shows folder chips above the notebook list and hides cards outside the active filter.',
+  pageFilterBarAria: 'Folder filters',
+  pageFilterToggleOn: 'Filtering page cards (click to pause)',
+  pageFilterToggleOff: 'Page card filtering paused (click to enable)',
+  pageFilterHideBar: 'Hide filter bar (re-enable in Appearance)',
+  pageFilterEmpty: 'No visible notebooks match this filter.',
+  pageFilterShowAll: 'Show all',
+  pageFilterSearchPlaceholder: 'Filter page...',
+  pageFilterClearSearch: 'Clear filter',
+  pageFilterRoot: 'All folders',
+  pageFilterVisibleCount: '{shown}/{total} visible',
 } as const;
 
 export type MessageKey = keyof typeof en;

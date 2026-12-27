@@ -101,6 +101,16 @@ export function AppearanceModal({ data, storage, onClose }: AppearanceModalProps
           </select>
         </label>
         <p class="nlf-muted">{t('panelSideHint')}</p>
+        <label class="nlf-setting-row">
+          <span>{t('pageFilterBarLabel')}</span>
+          <input
+            type="checkbox"
+            checked={appearance.pageFilterBar}
+            aria-label={t('pageFilterBarLabel')}
+            onChange={(e) => update({ pageFilterBar: e.currentTarget.checked })}
+          />
+        </label>
+        <p class="nlf-muted">{t('pageFilterBarHint')}</p>
         <div class="nlf-modal-actions">
           <button
             type="button"

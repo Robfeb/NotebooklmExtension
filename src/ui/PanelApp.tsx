@@ -29,6 +29,8 @@ export interface PanelAppProps {
   onOpenNativeMenu?: (item: NotebookListItem) => boolean;
   /** Rail only: closes the injected panel. */
   onClose?: () => void;
+  /** Rail only: notified whenever the user switches view or types a search query. */
+  onFilterChange?: (view: ViewState, query: string) => void;
 }
 
 type ModalKind = 'backup' | 'rules' | 'diagnostics' | 'appearance' | 'tags';
@@ -50,6 +52,7 @@ export function PanelApp({
   onOpenNotebook,
   onOpenNativeMenu,
   onClose,
+  onFilterChange,
 }: PanelAppProps) {
   const [data, setData] = useState<StorageData>(() => storage.getState());
   const [view, setView] = useState<ViewState>({ kind: 'folders' });
@@ -99,6 +102,7 @@ export function PanelApp({
     setSelected(new Set());
     setConfirmBulkDelete(false);
     setConfirmClearMissing(false);
+    onFilterChange?.(next, query);
   };
 
   const toggleSelect = (id: string): void => {
@@ -175,7 +179,11 @@ export function PanelApp({
           aria-label={t('searchLabel')}
           placeholder={t('searchPlaceholder')}
           value={query}
-          onInput={(e) => setQuery(e.currentTarget.value)}
+          onInput={(e) => {
+            const nextQuery = e.currentTarget.value;
+            setQuery(nextQuery);
+            onFilterChange?.(view, nextQuery);
+          }}
         />
       </div>
       <nav

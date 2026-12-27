@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify tag matches package and manifest versions
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          SEMVER="${VERSION#v}"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          MAN_VER="$(node -p "require('./public/manifest.json').version")"
+          if [[ "$SEMVER" != "$PKG_VER" || "$SEMVER" != "$MAN_VER" ]]; then
+            echo "Version mismatch: tag=$VERSION, package.json=$PKG_VER, manifest.json=$MAN_VER" >&2
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build extension
+        run: npm run build
+
+      - name: Add README.txt and package release ZIP
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          ZIP_NAME="rob-notebooklm-${VERSION}.zip"
+
+          cat <<EOF > dist/README.txt
+          Rob NotebookLM ${VERSION}
+          =========================
+
+          ESPAÑOL
+          -------
+          Extensión MV3 no oficial para organizar notebooks de NotebookLM en carpetas
+          anidadas (100% local, sin backend ni telemetría).
+
+          Instalación en Brave / Chrome:
+          1. Descomprime este archivo ZIP en una carpeta.
+          2. Abre brave://extensions (o chrome://extensions).
+          3. Activa "Modo de desarrollador".
+          4. Pulsa "Cargar descomprimida" y selecciona la carpeta descomprimida.
+          5. Abre o recarga https://notebooklm.google.com o https://notebook.google.com.
+
+          ENGLISH
+          -------
+          Unofficial MV3 extension to organize NotebookLM notebooks into nested folders
+          (100% local, no backend, no telemetry).
+
+          Install in Brave / Chrome:
+          1. Extract this ZIP archive into a folder.
+          2. Open brave://extensions (or chrome://extensions).
+          3. Enable "Developer mode".
+          4. Click "Load unpacked" and select the extracted folder.
+          5. Open or reload https://notebooklm.google.com or https://notebook.google.com.
+
+          Repository: https://github.com/${GITHUB_REPOSITORY}
+          EOF
+
+          (cd dist && zip -r -X "../${ZIP_NAME}" . -x '*.DS_Store' '*__MACOSX*')
+          sha256sum "${ZIP_NAME}" > "${ZIP_NAME}.sha256"
+          unzip -l "${ZIP_NAME}"
+          cat "${ZIP_NAME}.sha256"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          ZIP_NAME="rob-notebooklm-${VERSION}.zip"
+          gh release create "${VERSION}" \
+            "${ZIP_NAME}" \
+            "${ZIP_NAME}.sha256" \
+            --title "Rob NotebookLM ${VERSION}" \
+            --generate-notes
